@@ -1,0 +1,21 @@
+# Usar la imagen base de .NET 6 SDK para compilar
+FROM mcr.microsoft.com/dotnet/sdk:6.0 AS build-env
+WORKDIR /app
+
+# Copiar archivos de proyecto y restaurar dependencias
+COPY src/*.csproj ./
+RUN dotnet restore
+
+# Copiar todo el código fuente y compilar
+COPY src/ ./
+RUN dotnet publish -c Release -o out
+
+# Usar imagen runtime más liviana para ejecutar
+FROM mcr.microsoft.com/dotnet/runtime:6.0
+WORKDIR /app
+
+# Copiar los archivos compilados desde build-env
+COPY --from=build-env /app/out .
+
+# Configurar el punto de entrada
+ENTRYPOINT ["dotnet", "SimpleTaskRunner.dll"]

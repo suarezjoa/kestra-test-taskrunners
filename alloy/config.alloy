@@ -1,0 +1,44 @@
+// Configuración de Alloy para monitorear contenedores Docker
+// Basado en documentación oficial de Grafana
+
+// Descubrimiento de contenedores Docker
+discovery.docker "taskrunners" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Reglas de relabeling para crear nombres de servicio
+discovery.relabel "taskrunner_logs" {
+  targets = []
+  
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "service_name"
+  }
+  
+  rule {
+    source_labels = ["__meta_docker_container_label_taskrunner"]
+    target_label  = "taskrunner"
+  }
+  
+  rule {
+    source_labels = ["__meta_docker_container_label_taskrunner_type"]
+    target_label  = "taskrunner_type"
+  }
+}
+
+// Recolector de logs de Docker
+loki.source.docker "taskrunner_logs" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.taskrunners.targets
+  labels        = {"platform" = "docker", "environment" = "production"}
+  relabel_rules = discovery.relabel.taskrunner_logs.rules
+  forward_to    = [loki.write.remote.receiver]
+}
+
+// Escritor de logs a Loki remoto
+loki.write "remote" {
+  endpoint {
+    url = "http://172.31.255.157:3100/loki/api/v1/push"
+  }
+}

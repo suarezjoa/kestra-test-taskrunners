@@ -1,0 +1,45 @@
+volumes:
+  alloy_data: {}
+  taskrunner-logs:
+
+networks:
+  taskrunner_network:
+    driver: bridge
+
+services:
+  # Alloy para recolectar logs y enviar a Loki remoto
+  alloy:
+    image: grafana/alloy:latest
+    container_name: alloy-collector
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy_data:/var/lib/alloy/data
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      - "12345:12345"  # Puerto para UI de Alloy (opcional)
+    networks:
+      - taskrunner_network
+    restart: unless-stopped
+    environment:
+      - LOKI_ENDPOINT=http://172.31.255.157:3100
+    
+  simple-taskrunner:
+    build:
+      context: ./SimpleTaskRunner
+      dockerfile: Dockerfile
+    container_name: TaskRunnerDPEC-01
+    environment:
+      - DOTNET_ENVIRONMENT=Production
+      - TZ=UTC
+    restart: on-failure:0
+    volumes:
+      # Opcional: montar volúmenes para logs o datos persistentes
+      - ./logs:/app/logs:rw
+    networks:
+      - taskrunner_network
